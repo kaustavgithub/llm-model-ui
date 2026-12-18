@@ -1,0 +1,814 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LLM Model Manager</title>
+<style>
+  :root {
+    --bg: #0f1218;
+    --surface: #171c26;
+    --surface-2: #1f2634;
+    --border: #2a3346;
+    --text: #e6ebf5;
+    --muted: #8b96ad;
+    --accent: #60a5fa;
+    --accent-dim: rgba(96,165,250,0.14);
+    --green: #34d399;
+    --green-dim: rgba(52,211,153,0.14);
+    --amber: #fbbf24;
+    --amber-dim: rgba(251,191,36,0.14);
+    --red: #f87171;
+    --red-dim: rgba(248,113,113,0.14);
+    --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 20px; background: var(--bg); color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    font-size: 14px; line-height: 1.45;
+  }
+  .wrap { max-width: 1280px; margin: 0 auto; display: flex; flex-direction: column; gap: 18px; }
+  header {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+    gap: 12px; padding-bottom: 12px; border-bottom: 1px solid var(--border);
+  }
+  h1 { margin: 0; font-size: 20px; font-weight: 650; letter-spacing: -0.01em; }
+  h2 { margin: 0; font-size: 15px; font-weight: 600; }
+  .row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 14px; }
+  .card {
+    background: var(--surface); border: 1px solid var(--border); border-radius: 10px;
+    padding: 16px; display: flex; flex-direction: column; gap: 12px;
+  }
+  .card-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+  .badge {
+    display: inline-flex; align-items: center; gap: 5px; padding: 2px 8px;
+    border-radius: 999px; font-size: 12px; font-weight: 500;
+    background: var(--surface-2); color: var(--muted); border: 1px solid var(--border);
+  }
+  .badge.green { background: var(--green-dim); color: var(--green); border-color: rgba(52,211,153,0.3); }
+  .badge.amber { background: var(--amber-dim); color: var(--amber); border-color: rgba(251,191,36,0.3); }
+  .badge.red { background: var(--red-dim); color: var(--red); border-color: rgba(248,113,113,0.3); }
+  .badge.blue { background: var(--accent-dim); color: var(--accent); border-color: rgba(96,165,250,0.3); }
+  .mono { font-family: var(--mono); font-size: 12px; }
+  .muted { color: var(--muted); }
+  button, .btn {
+    background: var(--surface-2); color: var(--text); border: 1px solid var(--border);
+    border-radius: 7px; padding: 6px 12px; font-size: 13px; font-weight: 500;
+    cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; gap: 6px;
+  }
+  button:hover:not(:disabled), .btn:hover { border-color: var(--accent); }
+  button.primary { background: #2563eb; border-color: #3b82f6; color: #fff; }
+  button.primary:hover:not(:disabled) { background: #1d4ed8; }
+  button.danger { color: var(--red); border-color: rgba(248,113,113,0.35); }
+  button.danger:hover:not(:disabled) { background: var(--red-dim); border-color: var(--red); }
+  button.sm { padding: 4px 8px; font-size: 12px; }
+  button:disabled { opacity: 0.45; cursor: not-allowed; }
+  input, select, textarea {
+    background: var(--bg); color: var(--text); border: 1px solid var(--border);
+    border-radius: 7px; padding: 7px 10px; font-size: 13px; width: 100%;
+  }
+  input:focus, select:focus, textarea:focus { outline: none; border-color: var(--accent); }
+  label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--muted); }
+  .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; }
+  .bar-wrap { width: 100%; height: 8px; background: var(--bg); border-radius: 999px; overflow: hidden; border: 1px solid var(--border); }
+  .bar-fill { height: 100%; background: var(--accent); transition: width 0.25s ease; }
+  .bar-fill.warn { background: var(--amber); }
+  .bar-fill.high { background: var(--red); }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { text-align: left; padding: 9px 8px; border-bottom: 1px solid var(--border); vertical-align: middle; }
+  th { color: var(--muted); font-weight: 500; font-size: 12px; }
+  tr:last-child td { border-bottom: none; }
+  .table-wrap { overflow-x: auto; }
+  .tabs { display: flex; gap: 6px; border-bottom: 1px solid var(--border); padding-bottom: 8px; }
+  .tab { background: transparent; border: 1px solid transparent; color: var(--muted); padding: 5px 10px; }
+  .tab.active { background: var(--accent-dim); color: var(--accent); border-color: rgba(96,165,250,0.3); }
+  .toast {
+    position: fixed; right: 20px; bottom: 20px; z-index: 90; max-width: 460px;
+    background: var(--surface-2); border: 1px solid var(--border); border-radius: 9px;
+    padding: 12px 14px; box-shadow: 0 10px 30px rgba(0,0,0,0.45); display: none;
+  }
+  .toast.show { display: block; }
+  .toast.err { border-color: var(--red); }
+  .toast.ok { border-color: var(--green); }
+  dialog {
+    background: var(--surface); color: var(--text); border: 1px solid var(--border);
+    border-radius: 10px; padding: 18px; width: min(680px, 94vw); max-height: 90vh; overflow: auto;
+  }
+  dialog::backdrop { background: rgba(0,0,0,0.65); }
+  .hf-list { max-height: 220px; overflow-y: auto; border: 1px solid var(--border); border-radius: 8px; background: var(--bg); }
+  .hf-item {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    padding: 8px 10px; border-bottom: 1px solid var(--border); cursor: pointer;
+  }
+  .hf-item:hover { background: var(--surface-2); }
+  .hf-item:last-child { border-bottom: none; }
+  .hidden { display: none !important; }
+  .chk-row { flex-direction: row; align-items: center; gap: 8px; color: var(--text); font-size: 13px; }
+  .chk-row input { width: auto; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="row">
+      <h1>LLM Model Manager</h1>
+      <span id="userBadge" class="badge">…</span>
+      <span id="diskBadge" class="badge">Disk: …</span>
+      <span id="gitBadge" class="badge mono">git: …</span>
+    </div>
+    <div class="row">
+      <a id="swapLink" class="btn sm" href="https://llm.kdcloudtek.com" target="_blank" rel="noopener">llama-swap UI ↗</a>
+      <button class="sm" onclick="openRawModal()">Raw Config YAML</button>
+      <button class="sm" onclick="refreshAll(true)">Refresh</button>
+    </div>
+  </header>
+
+  <!-- GPUs & Loaded Models -->
+  <div class="grid-2" id="gpuCards"></div>
+
+  <!-- Download New GGUF -->
+  <section class="card">
+    <div class="card-head">
+      <h2>Download GGUF to VM 210 (<span class="mono">/models/gguf/</span>)</h2>
+      <div class="tabs">
+        <button id="tabHf" class="tab active" onclick="setDlTab('hf')">HuggingFace Repo</button>
+        <button id="tabUrl" class="tab" onclick="setDlTab('url')">Direct URL</button>
+      </div>
+    </div>
+
+    <div id="paneHf" class="form-grid" style="grid-template-columns: 2fr 1fr auto; align-items: end;">
+      <label>HuggingFace Repo (owner/repo)
+        <input id="hfRepo" placeholder="bartowski/Qwen_Qwen3-14B-GGUF">
+      </label>
+      <label>Revision
+        <input id="hfRev" value="main">
+      </label>
+      <button onclick="browseHf()">Browse GGUFs</button>
+    </div>
+
+    <div id="hfResults" class="hf-list hidden"></div>
+
+    <div id="dlFormFields" class="form-grid">
+      <label id="lblHfFile">HuggingFace File Path
+        <input id="hfFile" placeholder="Qwen3-14B-Q4_K_M.gguf">
+      </label>
+      <label id="lblUrl" class="hidden">Direct URL
+        <input id="dlUrl" placeholder="https://huggingface.co/.../model.gguf">
+      </label>
+      <label>Save As (in /models/gguf/)
+        <input id="dlSaveAs" placeholder="qwen3-14b.gguf">
+      </label>
+      <label>Expected SHA-256 (optional; auto for HF LFS)
+        <input id="dlSha" class="mono" placeholder="64-char hex">
+      </label>
+    </div>
+
+    <div class="row" style="justify-content: space-between;">
+      <label class="chk-row"><input id="dlOverwrite" type="checkbox"> Overwrite existing file</label>
+      <button class="primary" onclick="startDownload()">Start Download</button>
+    </div>
+
+    <div id="downloadsWrap" class="hidden">
+      <div class="muted" style="font-size:12px; margin-bottom:6px;">Active &amp; Recent Downloads</div>
+      <div id="downloadsList" style="display:flex; flex-direction:column; gap:8px;"></div>
+    </div>
+  </section>
+
+  <!-- Registered Models (GitOps) -->
+  <section class="card">
+    <div class="card-head">
+      <div class="row">
+        <h2>Registered Models (<span class="mono">apps/llm/llama-swap-config.yaml</span>)</h2>
+        <span id="cfgErrBadge" class="badge red hidden"></span>
+      </div>
+      <button class="primary sm" onclick="openModelModal()">+ Register Model</button>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Model ID</th>
+            <th>GPUs</th>
+            <th>GGUF / mmproj</th>
+            <th>Ctx / KV</th>
+            <th>TTL</th>
+            <th>Status</th>
+            <th style="text-align:right;">Actions</th>
+          </tr>
+        </thead>
+        <tbody id="modelsBody"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- Downloaded GGUFs -->
+  <section class="card">
+    <div class="card-head">
+      <h2>Downloaded GGUFs (<span class="mono">/models/gguf/</span>)</h2>
+      <span id="diskDetail" class="muted" style="font-size:12px;"></span>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Filename</th>
+            <th>Size</th>
+            <th>Referenced By</th>
+            <th>SHA-256</th>
+            <th style="text-align:right;">Actions</th>
+          </tr>
+        </thead>
+        <tbody id="filesBody"></tbody>
+      </table>
+    </div>
+  </section>
+</div>
+
+<!-- Register / Edit Model Modal -->
+<dialog id="modelModal">
+  <form method="dialog" onsubmit="submitModel(event)" style="display:flex; flex-direction:column; gap:12px;">
+    <div class="card-head">
+      <h2 id="modalTitle">Register Model in GitOps</h2>
+      <button type="button" class="sm" onclick="closeModal('modelModal')">Close</button>
+    </div>
+    <div class="form-grid">
+      <label>Model ID (API name)
+        <input id="mId" required placeholder="qwen3:14b">
+      </label>
+      <label>Display Name
+        <input id="mName" required placeholder="Qwen3 14B">
+      </label>
+      <label>GPU Assignment
+        <select id="mGpus">
+          <option value="1">GPU 1 (services, RTX 3060 12GB)</option>
+          <option value="0">GPU 0 (gaming / vision, RTX 3060 12GB)</option>
+          <option value="0,1">GPU 0 + 1 (split ~24GB)</option>
+        </select>
+      </label>
+      <label>GGUF File
+        <select id="mGguf" required></select>
+      </label>
+      <label>mmproj File (vision, optional)
+        <select id="mMmproj"></select>
+      </label>
+      <label>Context Size (--ctx-size)
+        <input id="mCtx" type="number" min="512" max="1048576" value="8192" required>
+      </label>
+      <label>KV Cache Type
+        <select id="mKv">
+          <option value="q8_0">q8_0 (default)</option>
+          <option value="q4_0">q4_0 (saves VRAM)</option>
+          <option value="f16">f16 (unquantized)</option>
+        </select>
+      </label>
+      <label>TTL seconds (optional, blank = keep loaded)
+        <input id="mTtl" type="number" min="1" placeholder="900 or 1800">
+      </label>
+    </div>
+    <label>Extra llama-server flags (optional)
+      <input id="mExtra" class="mono" placeholder="--temp 0.6 --top-p 0.95 --top-k 20 -n 6144">
+    </label>
+    <div class="row" style="justify-content:flex-end;">
+      <button type="button" onclick="closeModal('modelModal')">Cancel</button>
+      <button id="mSubmitBtn" type="submit" class="primary">Commit &amp; Push</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- Raw YAML Modal -->
+<dialog id="rawModal">
+  <div style="display:flex; flex-direction:column; gap:12px;">
+    <div class="card-head">
+      <h2>Raw <span class="mono">apps/llm/llama-swap-config.yaml</span></h2>
+      <button class="sm" onclick="closeModal('rawModal')">Close</button>
+    </div>
+    <textarea id="rawYamlText" class="mono" rows="22"></textarea>
+    <div class="row" style="justify-content:flex-end;">
+      <button onclick="closeModal('rawModal')">Cancel</button>
+      <button class="primary" onclick="saveRawYaml()">Commit &amp; Push Raw YAML</button>
+    </div>
+  </div>
+</dialog>
+
+<div id="toast" class="toast"></div>
+
+<script>
+let state = null;
+let dlTab = 'hf';
+let pollTimer = null;
+
+function esc(s) {
+  return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+function fmtBytes(b) {
+  if (b == null) return '—';
+  const units = ['B', 'KiB', 'MiB', 'GiB', 'TiB'];
+  let v = Number(b), i = 0;
+  while (v >= 1024 && i < units.length - 1) { v /= 1024; i++; }
+  return `${v.toFixed(i >= 2 ? 2 : 0)} ${units[i]}`;
+}
+
+function fmtSpeed(bps) {
+  if (!bps) return '0 B/s';
+  return fmtBytes(bps) + '/s';
+}
+
+function fmtEta(sec) {
+  if (sec == null || !isFinite(sec)) return '—';
+  sec = Math.max(0, Math.round(sec));
+  if (sec < 60) return `${sec}s`;
+  const m = Math.floor(sec / 60), s = sec % 60;
+  return `${m}m ${s}s`;
+}
+
+let toastTimeout = null;
+function showToast(msg, ok = true) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.className = `toast show ${ok ? 'ok' : 'err'}`;
+  clearTimeout(toastTimeout);
+  toastTimeout = setTimeout(() => { el.className = 'toast'; }, 6000);
+}
+
+async function api(path, opts = {}) {
+  const res = await fetch(path, {
+    headers: { 'Content-Type': 'application/json', ...(opts.headers || {}) },
+    ...opts,
+  });
+  const text = await res.text();
+  let data = {};
+  try { data = text ? JSON.parse(text) : {}; } catch {}
+  if (!res.ok) throw new Error(data.detail || text || `HTTP ${res.status}`);
+  return data;
+}
+
+function setDlTab(tab) {
+  dlTab = tab;
+  document.getElementById('tabHf').classList.toggle('active', tab === 'hf');
+  document.getElementById('tabUrl').classList.toggle('active', tab === 'url');
+  document.getElementById('paneHf').classList.toggle('hidden', tab !== 'hf');
+  document.getElementById('lblHfFile').classList.toggle('hidden', tab !== 'hf');
+  document.getElementById('lblUrl').classList.toggle('hidden', tab !== 'url');
+  if (tab !== 'hf') document.getElementById('hfResults').classList.add('hidden');
+}
+
+async function browseHf() {
+  const repo = document.getElementById('hfRepo').value.trim();
+  const rev = document.getElementById('hfRev').value.trim() || 'main';
+  if (!repo) return showToast('Enter a HuggingFace repo (owner/repo)', false);
+  const box = document.getElementById('hfResults');
+  box.classList.remove('hidden');
+  box.innerHTML = '<div class="hf-item muted">Loading HuggingFace tree…</div>';
+  try {
+    const data = await api(`/api/hf/files?repo=${encodeURIComponent(repo)}&revision=${encodeURIComponent(rev)}`);
+    if (!data.files.length) {
+      box.innerHTML = '<div class="hf-item muted">No .gguf files found in repo.</div>';
+      return;
+    }
+    box.innerHTML = data.files.map(f => `
+      <div class="hf-item" onclick='pickHfFile(${JSON.stringify(f)})'>
+        <div>
+          <div class="mono">${esc(f.path)}</div>
+          <div class="muted mono" style="font-size:11px;">${f.sha256 ? 'sha256: ' + esc(f.sha256.slice(0,16)) + '…' : 'no LFS sha256'}</div>
+        </div>
+        <span class="badge">${fmtBytes(f.size_bytes)}</span>
+      </div>
+    `).join('');
+  } catch (e) {
+    box.innerHTML = `<div class="hf-item" style="color:var(--red);">${esc(e.message)}</div>`;
+  }
+}
+
+function pickHfFile(f) {
+  document.getElementById('hfFile').value = f.path;
+  document.getElementById('dlSaveAs').value = f.name;
+  document.getElementById('dlSha').value = f.sha256 || '';
+  showToast(`Selected ${f.name} (${fmtBytes(f.size_bytes)})`);
+}
+
+async function startDownload() {
+  const body = {
+    source_type: dlTab,
+    save_as: document.getElementById('dlSaveAs').value.trim() || null,
+    expected_sha256: document.getElementById('dlSha').value.trim() || null,
+    overwrite: document.getElementById('dlOverwrite').checked,
+  };
+  if (dlTab === 'hf') {
+    body.hf_repo = document.getElementById('hfRepo').value.trim();
+    body.hf_file = document.getElementById('hfFile').value.trim();
+    body.hf_revision = document.getElementById('hfRev').value.trim() || 'main';
+  } else {
+    body.url = document.getElementById('dlUrl').value.trim();
+  }
+  try {
+    const res = await api('/api/downloads', { method: 'POST', body: JSON.stringify(body) });
+    showToast(`Download started: ${res.job.filename}`);
+    await refreshLive();
+    schedulePoll();
+  } catch (e) {
+    showToast(e.message, false);
+  }
+}
+
+async function cancelDownload(id) {
+  try {
+    await api(`/api/downloads/${encodeURIComponent(id)}/cancel`, { method: 'POST' });
+    showToast('Download cancelled');
+    await refreshLive();
+  } catch (e) {
+    showToast(e.message, false);
+  }
+}
+
+async function unloadModel(modelId) {
+  try {
+    await api('/api/models/unload', { method: 'POST', body: JSON.stringify({ model: modelId }) });
+    showToast(`Unloaded ${modelId}`);
+    await refreshLive();
+  } catch (e) {
+    showToast(e.message, false);
+  }
+}
+
+async function unloadGpu(gpuIdx) {
+  try {
+    const res = await api('/api/models/unload', { method: 'POST', body: JSON.stringify({ gpu: gpuIdx }) });
+    showToast(`Unloaded GPU ${gpuIdx}: ${(res.unloaded || []).join(', ') || 'nothing'}`);
+    await refreshLive();
+  } catch (e) {
+    showToast(e.message, false);
+  }
+}
+
+async function hashFile(name) {
+  try {
+    showToast(`Computing SHA-256 for ${name}…`);
+    const res = await api(`/api/files/${encodeURIComponent(name)}/hash`, { method: 'POST' });
+    showToast(`SHA-256 ready for ${res.name}`);
+    await refreshAll(false);
+  } catch (e) {
+    showToast(e.message, false);
+  }
+}
+
+async function deleteFile(name) {
+  if (!confirm(`Delete unused GGUF file "${name}" from VM 210?`)) return;
+  try {
+    await api(`/api/files/${encodeURIComponent(name)}`, { method: 'DELETE' });
+    showToast(`Deleted ${name}`);
+    await refreshAll(false);
+  } catch (e) {
+    showToast(e.message, false);
+  }
+}
+
+function openModelModal(existingId = null, prefillFile = null) {
+  const ggufs = (state?.files || []).filter(f => !f.is_mmproj).map(f => f.name);
+  const mmprojs = (state?.files || []).filter(f => f.is_mmproj).map(f => f.name);
+
+  const ggufSel = document.getElementById('mGguf');
+  const mmSel = document.getElementById('mMmproj');
+  const existing = existingId ? (state?.config?.models || []).find(m => m.id === existingId) : null;
+
+  const allGgufs = existing && existing.gguf_file && !ggufs.includes(existing.gguf_file)
+    ? [existing.gguf_file, ...ggufs] : ggufs;
+  ggufSel.innerHTML = allGgufs.length
+    ? allGgufs.map(n => `<option value="${esc(n)}">${esc(n)}</option>`).join('')
+    : '<option value="">No .gguf files found</option>';
+
+  const allMms = existing && existing.mmproj_file && !mmprojs.includes(existing.mmproj_file)
+    ? [existing.mmproj_file, ...mmprojs] : mmprojs;
+  mmSel.innerHTML = '<option value="">(none)</option>' +
+    allMms.map(n => `<option value="${esc(n)}">${esc(n)}</option>`).join('');
+
+  document.getElementById('modalTitle').textContent = existing ? `Edit ${existing.id}` : 'Register Model in GitOps';
+  document.getElementById('mId').readOnly = Boolean(existing);
+
+  if (existing) {
+    document.getElementById('mId').value = existing.id;
+    document.getElementById('mName').value = existing.name;
+    document.getElementById('mGpus').value = existing.gpus.join(',');
+    ggufSel.value = existing.gguf_file;
+    mmSel.value = existing.mmproj_file || '';
+    document.getElementById('mCtx').value = existing.ctx_size;
+    document.getElementById('mKv').value = existing.cache_type_k || 'q8_0';
+    document.getElementById('mTtl').value = existing.ttl || '';
+    document.getElementById('mExtra').value = existing.extra_args || '';
+  } else {
+    const base = prefillFile ? prefillFile.replace(/\.gguf$/i, '') : '';
+    document.getElementById('mId').value = base;
+    document.getElementById('mName').value = base;
+    document.getElementById('mGpus').value = '1';
+    if (prefillFile && allGgufs.includes(prefillFile)) ggufSel.value = prefillFile;
+    mmSel.value = '';
+    document.getElementById('mCtx').value = 8192;
+    document.getElementById('mKv').value = 'q8_0';
+    document.getElementById('mTtl').value = '';
+    document.getElementById('mExtra').value = '';
+  }
+  document.getElementById('modelModal').showModal();
+}
+
+function closeModal(id) { document.getElementById(id).close(); }
+
+async function submitModel(e) {
+  e.preventDefault();
+  const btn = document.getElementById('mSubmitBtn');
+  btn.disabled = true;
+  const ttlRaw = document.getElementById('mTtl').value.trim();
+  const kv = document.getElementById('mKv').value;
+  const payload = {
+    id: document.getElementById('mId').value.trim(),
+    name: document.getElementById('mName').value.trim(),
+    gpus: document.getElementById('mGpus').value.split(',').map(Number),
+    gguf_file: document.getElementById('mGguf').value,
+    mmproj_file: document.getElementById('mMmproj').value || null,
+    ctx_size: Number(document.getElementById('mCtx').value),
+    cache_type_k: kv,
+    cache_type_v: kv,
+    ttl: ttlRaw ? Number(ttlRaw) : null,
+    extra_args: document.getElementById('mExtra').value.trim(),
+  };
+  try {
+    const res = await api('/api/gitops/models', { method: 'POST', body: JSON.stringify(payload) });
+    closeModal('modelModal');
+    showToast(res.changed
+      ? `Pushed commit ${res.commit} to GitOps. ArgoCD/llama-swap will reload within ~1-4 min.`
+      : 'No config changes to commit.');
+    await refreshAll(true);
+  } catch (err) {
+    showToast(err.message, false);
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+async function removeModel(id) {
+  if (!confirm(`Remove "${id}" from llama-swap-config.yaml and push to GitOps?`)) return;
+  try {
+    const res = await api(`/api/gitops/models/${encodeURIComponent(id)}`, { method: 'DELETE' });
+    showToast(`Removed ${id} (commit ${res.commit}). ArgoCD/llama-swap will reload shortly.`);
+    await refreshAll(true);
+  } catch (e) {
+    showToast(e.message, false);
+  }
+}
+
+function openRawModal() {
+  document.getElementById('rawYamlText').value = state?.config?.raw_yaml || '';
+  document.getElementById('rawModal').showModal();
+}
+
+async function saveRawYaml() {
+  try {
+    const res = await api('/api/gitops/raw', {
+      method: 'PUT',
+      body: JSON.stringify({ raw_yaml: document.getElementById('rawYamlText').value }),
+    });
+    closeModal('rawModal');
+    showToast(res.changed ? `Pushed raw YAML (${res.commit})` : 'No changes to commit.');
+    await refreshAll(true);
+  } catch (e) {
+    showToast(e.message, false);
+  }
+}
+
+function renderGpus() {
+  const gpus = state?.gpu?.gpus || [];
+  const off = new Set(state?.llm?.off || []);
+  const running = state?.llm?.running || [];
+  const modelGpus = state?.llm?.gpus || {};
+  const err = state?.gpu?.error || state?.llm?.error;
+
+  const container = document.getElementById('gpuCards');
+  if (!gpus.length) {
+    container.innerHTML = `<div class="card"><div class="card-head"><h2>GPUs</h2><span class="badge red">${esc(err || 'Unavailable')}</span></div></div>`;
+    return;
+  }
+
+  container.innerHTML = gpus.map(g => {
+    const role = g.index === 0 ? 'Gaming / Vision / ComfyUI' : 'Services (preferred)';
+    const isOff = off.has(g.index);
+    const pct = g.mem_used_pct || 0;
+    const fillClass = pct >= 90 ? 'high' : (pct >= 70 ? 'warn' : '');
+    const onThisGpu = running.filter(m => (modelGpus[m] || []).includes(g.index));
+
+    return `
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <h2>GPU ${esc(g.index)}: ${esc(g.name)}</h2>
+            <div class="muted" style="font-size:12px;">${esc(role)}</div>
+          </div>
+          <div class="row">
+            ${isOff ? '<span class="badge amber">Gaming OFF</span>' : '<span class="badge green">Online</span>'}
+            ${onThisGpu.length ? `<button class="sm danger" onclick="unloadGpu(${g.index})">Unload GPU ${g.index}</button>` : ''}
+          </div>
+        </div>
+        <div>
+          <div class="row" style="justify-content:space-between; margin-bottom:5px; font-size:12px;">
+            <span>VRAM: <strong>${g.mem_used_mib}</strong> / ${g.mem_total_mib} MiB (${pct}%)</span>
+            <span class="muted">${g.temp_c != null ? g.temp_c + '°C' : ''} ${g.util_pct != null ? '· ' + g.util_pct + '% util' : ''}</span>
+          </div>
+          <div class="bar-wrap"><div class="bar-fill ${fillClass}" style="width:${pct}%"></div></div>
+        </div>
+        <div class="row">
+          <span class="muted" style="font-size:12px;">Loaded:</span>
+          ${onThisGpu.length
+            ? onThisGpu.map(m => `<span class="badge blue mono">${esc(m)} <button class="sm" style="border:none;padding:0 3px;background:transparent;" title="Unload" onclick="unloadModel('${esc(m)}')">×</button></span>`).join('')
+            : '<span class="muted" style="font-size:12px;">none</span>'}
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
+function renderModels() {
+  const cfgModels = state?.config?.models || [];
+  const running = new Set(state?.llm?.running || []);
+  const liveIds = new Set((state?.llm?.models || []).map(m => m.id));
+  const errBadge = document.getElementById('cfgErrBadge');
+  if (state?.config?.error) {
+    errBadge.textContent = state.config.error;
+    errBadge.classList.remove('hidden');
+  } else {
+    errBadge.classList.add('hidden');
+  }
+
+  const tbody = document.getElementById('modelsBody');
+  if (!cfgModels.length) {
+    tbody.innerHTML = '<tr><td colspan="7" class="muted">No models found in GitOps config.</td></tr>';
+    return;
+  }
+  tbody.innerHTML = cfgModels.map(m => {
+    const isLoaded = running.has(m.id);
+    const inLive = liveIds.has(m.id);
+    let statusBadge = '<span class="badge">Unloaded</span>';
+    if (isLoaded) statusBadge = '<span class="badge green">Loaded</span>';
+    else if (liveIds.size && !inLive) statusBadge = '<span class="badge amber">Pending Sync</span>';
+
+    return `
+      <tr>
+        <td>
+          <div class="mono"><strong>${esc(m.id)}</strong></div>
+          <div class="muted" style="font-size:12px;">${esc(m.name)}${m.aliases?.length ? ' · aliases: ' + esc(m.aliases.join(', ')) : ''}</div>
+        </td>
+        <td><span class="badge mono">[${m.gpus.join(', ')}]</span></td>
+        <td class="mono">
+          <div>${esc(m.gguf_file)}</div>
+          ${m.mmproj_file ? `<div class="muted">+ ${esc(m.mmproj_file)}</div>` : ''}
+        </td>
+        <td class="mono">${m.ctx_size} / ${esc(m.cache_type_k)}</td>
+        <td class="mono">${m.ttl ? m.ttl + 's' : '—'}</td>
+        <td>${statusBadge}</td>
+        <td style="text-align:right; white-space:nowrap;">
+          ${isLoaded ? `<button class="sm" onclick="unloadModel('${esc(m.id)}')">Unload</button>` : ''}
+          <button class="sm" onclick="openModelModal('${esc(m.id)}')">Edit</button>
+          <button class="sm danger" onclick="removeModel('${esc(m.id)}')">Remove</button>
+        </td>
+      </tr>
+    `;
+  }).join('');
+}
+
+function renderFiles() {
+  const files = state?.files || [];
+  const tbody = document.getElementById('filesBody');
+  if (!files.length) {
+    tbody.innerHTML = '<tr><td colspan="5" class="muted">No .gguf files in /models/gguf/.</td></tr>';
+    return;
+  }
+  tbody.innerHTML = files.map(f => `
+    <tr>
+      <td class="mono">
+        <strong>${esc(f.name)}</strong>
+        ${f.is_mmproj ? '<span class="badge">mmproj</span>' : ''}
+      </td>
+      <td class="mono">${fmtBytes(f.size_bytes)}</td>
+      <td>
+        ${f.referenced_by.length
+          ? f.referenced_by.map(r => `<span class="badge blue mono">${esc(r)}</span>`).join(' ')
+          : '<span class="badge">Unused</span>'}
+      </td>
+      <td class="mono">
+        ${f.sha256
+          ? `<span title="${esc(f.sha256)}">${esc(f.sha256.slice(0, 14))}…</span>`
+          : `<button class="sm" onclick="hashFile('${esc(f.name)}')">Compute</button>`}
+      </td>
+      <td style="text-align:right; white-space:nowrap;">
+        ${!f.is_mmproj ? `<button class="sm" onclick="openModelModal(null, '${esc(f.name)}')">Register</button>` : ''}
+        <button class="sm danger" ${f.in_use ? 'disabled title="Remove from llama-swap-config.yaml first"' : ''} onclick="deleteFile('${esc(f.name)}')">Delete</button>
+      </td>
+    </tr>
+  `).join('');
+}
+
+function renderDownloads() {
+  const dls = state?.downloads || [];
+  const wrap = document.getElementById('downloadsWrap');
+  const list = document.getElementById('downloadsList');
+  if (!dls.length) {
+    wrap.classList.add('hidden');
+    return;
+  }
+  wrap.classList.remove('hidden');
+  list.innerHTML = dls.map(d => {
+    const active = ['queued', 'downloading', 'verifying'].includes(d.status);
+    let badgeClass = '';
+    if (d.status === 'completed') badgeClass = 'green';
+    else if (d.status === 'failed') badgeClass = 'red';
+    else if (active) badgeClass = 'blue';
+    else if (d.status === 'cancelled') badgeClass = 'amber';
+    return `
+      <div style="background:var(--bg); border:1px solid var(--border); border-radius:8px; padding:10px;">
+        <div class="row" style="justify-content:space-between; margin-bottom:6px;">
+          <div class="row">
+            <strong class="mono">${esc(d.filename)}</strong>
+            <span class="badge ${badgeClass}">${esc(d.status)}</span>
+            ${d.verified ? '<span class="badge green">SHA-256 verified</span>' : ''}
+          </div>
+          <div class="row">
+            <span class="muted mono" style="font-size:12px;">
+              ${fmtBytes(d.bytes_downloaded)}${d.total_bytes ? ' / ' + fmtBytes(d.total_bytes) + ' (' + d.percent + '%)' : ''}
+              ${active && d.speed_bps ? ' · ' + fmtSpeed(d.speed_bps) + ' · ETA ' + fmtEta(d.eta_seconds) : ''}
+            </span>
+            ${active ? `<button class="sm danger" onclick="cancelDownload('${esc(d.id)}')">Cancel</button>` : ''}
+          </div>
+        </div>
+        <div class="bar-wrap"><div class="bar-fill" style="width:${d.percent || 0}%"></div></div>
+        ${d.actual_sha256 ? `<div class="muted mono" style="font-size:11px; margin-top:4px;">sha256: ${esc(d.actual_sha256)}</div>` : ''}
+        ${d.error ? `<div style="color:var(--red); font-size:12px; margin-top:4px;">${esc(d.error)}</div>` : ''}
+      </div>
+    `;
+  }).join('');
+}
+
+function renderHeader() {
+  document.getElementById('userBadge').textContent = state?.user?.username || '—';
+  const disk = state?.disk;
+  if (disk) {
+    document.getElementById('diskBadge').textContent = `VM 210 Free: ${fmtBytes(disk.free_bytes)}`;
+    document.getElementById('diskDetail').textContent =
+      `${fmtBytes(disk.used_bytes)} used / ${fmtBytes(disk.total_bytes)} total (${disk.used_percent}%) · ${fmtBytes(disk.free_bytes)} free`;
+  }
+  document.getElementById('gitBadge').textContent = `git: ${state?.config?.commit || '—'}`;
+  if (state?.llama_swap_ui_url) {
+    document.getElementById('swapLink').href = state.llama_swap_ui_url;
+  }
+}
+
+function renderAll() {
+  renderHeader();
+  renderGpus();
+  renderModels();
+  renderFiles();
+  renderDownloads();
+}
+
+function hasActiveDownloads() {
+  return (state?.downloads || []).some(d => ['queued', 'downloading', 'verifying'].includes(d.status));
+}
+
+function schedulePoll() {
+  clearTimeout(pollTimer);
+  const ms = hasActiveDownloads() ? 1500 : 12000;
+  pollTimer = setTimeout(async () => {
+    await refreshLive();
+    schedulePoll();
+  }, ms);
+}
+
+async function refreshLive() {
+  try {
+    const prevActive = hasActiveDownloads();
+    const live = await api('/api/live');
+    if (!state) return refreshAll(false);
+    state.disk = live.disk;
+    state.gpu = live.gpu;
+    state.llm = live.llm;
+    state.downloads = live.downloads;
+    if (prevActive && !hasActiveDownloads()) {
+      await refreshAll(false);
+      return;
+    }
+    renderAll();
+  } catch {}
+}
+
+async function refreshAll(forceGit = false) {
+  try {
+    state = await api(`/api/overview?refresh=${forceGit ? 'true' : 'false'}`);
+    renderAll();
+    schedulePoll();
+  } catch (e) {
+    showToast(e.message, false);
+  }
+}
+
+refreshAll(false);
+</script>
+</body>
+</html>
