@@ -242,9 +242,9 @@
       </label>
       <label>GPU Assignment
         <select id="mGpus">
-          <option value="1">GPU 1 (services, RTX 3060 12GB)</option>
-          <option value="0">GPU 0 (gaming / vision, RTX 3060 12GB)</option>
-          <option value="0,1">GPU 0 + 1 (split ~24GB)</option>
+          <option value="0">GPU 0 (RTX 3090 24GB — big models, LLMs only)</option>
+          <option value="1">GPU 1 (RTX 3060 12GB — small models, gaming / ComfyUI)</option>
+          <option value="0,1">GPU 0 + 1 (split ~36GB)</option>
         </select>
       </label>
       <label>GGUF File
@@ -501,7 +501,7 @@ function openModelModal(existingId = null, prefillFile = null) {
     const base = prefillFile ? prefillFile.replace(/\.gguf$/i, '') : '';
     document.getElementById('mId').value = base;
     document.getElementById('mName').value = base;
-    document.getElementById('mGpus').value = '1';
+    document.getElementById('mGpus').value = '0';
     if (prefillFile && allGgufs.includes(prefillFile)) ggufSel.value = prefillFile;
     mmSel.value = '';
     document.getElementById('mCtx').value = 8192;
@@ -590,7 +590,9 @@ function renderGpus() {
   }
 
   container.innerHTML = gpus.map(g => {
-    const role = g.index === 0 ? 'Gaming / Vision / ComfyUI' : 'Services (preferred)';
+    const role = g.index === 0
+      ? 'LLMs — big models (27B–32B, dedicated)'
+      : 'Gaming / ComfyUI / Jellyfin / Immich + small LLMs (7B–14B)';
     const isOff = off.has(g.index);
     const pct = g.mem_used_pct || 0;
     const fillClass = pct >= 90 ? 'high' : (pct >= 70 ? 'warn' : '');
